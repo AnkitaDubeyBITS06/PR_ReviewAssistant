@@ -89,12 +89,12 @@ misspelled-name check), so the later `pr2` scores are not independent.
 | Audit log | `audit.jsonl` (secrets removed) |
 
 ## Work split (4 members)
-| Member | Owns | Files | Rubric criteria |
-|---|---|---|---|
-| Member 1 | Workflow, human approval and MCP tools | `reviewbot/workflow.py`, `reviewbot/__main__.py`, `mcp_servers/` | Agent workflow (2), MCP (1) |
-| Member 2 | Guardrails and the security agent | `reviewbot/guardrails.py`, `reviewbot/diff.py`, `security_agent/server.py` | Guardrails (2), A2A (1) |
-| Member 3 | RAG and the AI model; runs the reviews with Ollama | `reviewbot/rag.py`, `reviewbot/reviewer.py`, `knowledge/` | Agentic RAG (2) |
-| Member 4 | Testing, the fair test and the report | `tests/`, `fixtures/`, `docs/`, `README.md` | Review quality (2) |
+| Member | Owns | Files |
+|---|---|---|
+| Member 1 | Workflow, human approval and MCP tools | `reviewbot/workflow.py`, `reviewbot/__main__.py`, `mcp_servers/` |
+| Member 2 | Guardrails and the security agent | `reviewbot/guardrails.py`, `reviewbot/diff.py`, `security_agent/server.py` |
+| Member 3 | RAG and the AI model; runs the reviews with Ollama | `reviewbot/rag.py`, `reviewbot/reviewer.py`, `knowledge/` |
+| Member 4 | Testing, the fair test and the report | `tests/`, `fixtures/`, `docs/`, `README.md` |
 
 Every member should be able to explain the whole flow, from reading the change to posting the comment.
 
