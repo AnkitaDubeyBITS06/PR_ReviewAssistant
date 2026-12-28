@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+audit.jsonl
+fixtures/*/posted_comment.md
+_to_delete/
+fixtures/*/findings.json
+fixtures/*/answers.json.bak
+.idea/

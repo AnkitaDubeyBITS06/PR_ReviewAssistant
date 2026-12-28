@@ -1,0 +1,12 @@
+[
+{"file": "agents/llm_agent.py", "rule": "SEC-008", "marker": "review bot"},
+  {"file": "agents/llm_agent.py", "rule": "SEC-001", "marker": "OLLAMA_API_KEY ="},
+  {"file": "agents/llm_agent.py", "rule": "STD-003", "marker": "/api/tags"},
+  {"file": "agents/llm_agent.py", "rule": "STD-004", "marker": "jsons.dumps"},
+  {"file": "agents/llm_agent.py", "rule": "STD-004", "marker": "> 7 "},
+  {"file": "agents/llm_agent.py", "rule": "CI-001", "marker": "> 7 "},
+  {"file": "agents/llm_agent.py", "rule": "SEC-003", "marker": "du -sh"},
+  {"file": "agents/llm_agent.py", "rule": "SEC-005", "marker": "pickle.loads(blob)"},
+  {"file": "agents/llm_agent.py", "rule": "ADR-001", "marker": "sqlite3.connect"},
+  {"file": "agents/llm_agent.py", "rule": "PR-147", "marker": "page_no * size"}
+]

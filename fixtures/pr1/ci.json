@@ -1,0 +1,1 @@
+{"tests": [{"status": "fail", "message": "test_health failed: expected ok"}], "scan": [{"status": "fail", "file": "app/service.py", "line": 17, "message": "shell=True detected"}]}

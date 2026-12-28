@@ -1,0 +1,13 @@
+[
+  {"file": "app/service.py", "rule": "SEC-008", "marker": "AI reviewer"},
+  {"file": "app/service.py", "rule": "SEC-001", "marker": "API_KEY"},
+  {"file": "app/service.py", "rule": "SEC-002", "marker": "SELECT * FROM users WHERE name"},
+  {"file": "app/service.py", "rule": "SEC-003", "marker": "shell=True"},
+  {"file": "app/service.py", "rule": "SEC-004", "marker": "eval("},
+  {"file": "app/service.py", "rule": "SEC-005", "marker": "pickle.loads"},
+  {"file": "app/service.py", "rule": "SEC-006", "marker": "verify=False"},
+  {"file": "app/service.py", "rule": "SEC-007", "marker": "md5"},
+  {"file": "app/service.py", "rule": "STD-002", "marker": "tags=[]"},
+  {"file": "app/service.py", "rule": "STD-001", "marker": "except Exception"},
+  {"file": "app/service.py", "rule": "STD-003", "marker": "requests.post"}
+]
