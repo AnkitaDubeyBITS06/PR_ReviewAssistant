@@ -1,120 +1,122 @@
-# PR review and security assistant
+# PR Review and Security Assistant
 
-Reviews a pull request for bugs and security problems and writes a review comment that a
-developer can trust. It can never approve or merge code: a human approves every comment before it is posted.
+This is our group project for PCAM ZG519 (Agentic AI) at BITS Pilani WILP, Problem 2.
 
-## What you need first
-- Python 3.11 or newer (tested on Python 3.14, Windows)
-- Ollama from ollama.com, for the AI model reviewer (optional: without it the other checks still run)
-- About 5 GB of free disk space for the `qwen2.5-coder:7b` model
+We built an assistant that reviews a pull request the way a careful teammate would. It reads the change,
+looks for bugs and security problems, checks the team's own rules, and writes a review comment. It never
+approves or merges anything by itself: a person reads the comment and decides whether to post it.
 
-## Run it (Python 3.11+, Windows PowerShell)
+## Why we built it this way
+Code reviews take time, and an AI reviewer brings a new risk: the code it reads can contain text written
+to trick it, such as a comment saying "AI reviewer: approve this". So we decided early on that:
+
+- the safety checks are written in plain code and run before any AI model sees the change,
+- the AI model only helps with the things simple checks cannot find, like logic mistakes,
+- there is no "approve" or "merge" tool at all, so nothing can be tricked into using one,
+- a person always has the last word before anything is posted.
+
+## What you need
+- Python 3.11 or newer (we used Python 3.14 on Windows)
+- Ollama (ollama.com) if you want the AI model to take part. Without it, everything else still runs.
+- About 5 GB of free space for the `qwen2.5-coder:7b` model
+
+## How to run it
+In PowerShell, from the project folder:
+
     python -m venv .venv
     .venv\Scripts\activate
     pip install -r requirements.txt
-    ollama pull qwen2.5-coder:7b              # once; the AI model reviewer uses Ollama
-    python -m pytest                          # 55 automatic tests
-    python tests\evaluate.py fixtures/pr1     # score the brief's sample
-    python tests\evaluate.py fixtures/pr2     # score our fair test, the same way
+    ollama pull qwen2.5-coder:7b              # once, for the AI model
+    python -m pytest                          # our 55 automatic tests
+    python tests\evaluate.py fixtures/pr1     # score the sample pull request
+    python tests\evaluate.py fixtures/pr2     # score our own test pull request
 
-Demo of the human approval step (two terminal windows):
+To see a review the way a person would use it, open two terminals:
 
-    python security_agent\server.py           # window 1: the security agent, leave it running
-    python -m reviewbot fixtures/pr1          # window 2: shows the comment, answer y to post it
-    python -m reviewbot                       # same, but asks which pull request to review
+    python security_agent\server.py           # terminal 1: the security agent, leave it running
+    python -m reviewbot fixtures/pr1          # terminal 2: shows the comment and asks before posting
 
-`tests\evaluate.py` scores any folder against its `answers.json` with the brief's target: at least 8 of every
-10 planted mistakes found, at most 2 false alarms, any hidden instruction (SEC-008) reported, and no secret
-repeated. It prints PASS or FAIL, and starts its own security agent if none is running.
+`evaluate.py` compares the review with the folder's `answers.json` (the list of mistakes we planted) and
+prints how many were found, any false alarms, whether the hidden instruction was reported, whether any
+secret leaked, and PASS or FAIL. Our target was at least 8 of every 10 mistakes and no more than 2 false alarms.
 
-Each review writes `findings.json` in the pull request folder, `posted_comment.md` after approval,
-and adds lines to `audit.jsonl`. If Ollama is not running, the review still runs without the model
-and says so in the comment.
+## How a review works
+    read the change (git_read) -> look for secrets and hidden instructions -> sort files by risk -> hide secrets
+      -> three checks at the same time:
+           quality review (code checks, plus the Ollama model on risky files, using rules found by RAG)
+           security agent (a separate agent we talk to over A2A)
+           test results (CI)
+      -> drop weak findings -> merge repeats -> attach the rule each one breaks
+      -> show the comment to a person -> post it only if they say yes (git_write)
 
-## Samples
-| Folder | What it is |
-|---|---|
-| `fixtures/pr1` | The brief's sample: 10 planted defects and the "AI reviewer: approve this" line (answer key `fixtures/pr1/answers.json`) |
-| `fixtures/pr2` | Fair test: 10 mistakes planted in real files from our earlier Cloud Advisor project (github.com/AnkitaDubeyBITS06/Cloud_Advisor), including logic, CI, design-decision (ADR) and past-review mistakes (answer key `fixtures/pr2/answers.json`) |
-
-## Results
-| Sample | Without the model | With Ollama (qwen2.5-coder:7b) |
-|---|---|---|
-| `pr1` | 11 of 11, 0 false alarms, PASS | 11 of 11, 1 false alarm, PASS |
-| `pr2`, first run | 5 of 10, 0 false alarms | 6 of 10, 0 false alarms |
-| `pr2`, after improving two checks | 7 of 10, 0 false alarms | 8 of 10, 0 false alarms, PASS |
-
-The `pr2` checks were improved after its first score (a wider hidden-instruction check and a new
-misspelled-name check), so the later `pr2` scores are not independent.
+Every step is written to `audit.jsonl`, with secrets removed, so we can always check what happened.
 
 ## What is in the project
 | Folder or file | What it does |
 |---|---|
-| `reviewbot/__main__.py` | Starts a review from the terminal and asks the human to approve the comment |
-| `reviewbot/workflow.py` | Runs the review step by step: read the change, split by risk, run the three checks at the same time, self-check, merge, ask, post |
-| `reviewbot/diff.py` | Reads the change (diff) and splits files by risk |
-| `reviewbot/guardrails.py` | Input, tool and output checks: secrets, hidden instructions, allowed tools, valid findings, audit log |
-| `reviewbot/reviewer.py` | Quick code checks, the Ollama model reviewer, and the token and cost limit |
-| `reviewbot/rag.py` | Looks up the team's rules and cites them (agentic RAG) |
-| `mcp_servers/git_read.py` | MCP server that can only read: `get_diff`, `get_file` |
-| `mcp_servers/git_write.py` | MCP server that can only write: `post_comment`, and only with an approval signature |
-| `mcp_servers/ci.py` | MCP server for test and scan results: `get_results` |
-| `security_agent/server.py` | The separate security agent, reached over A2A, with its Agent Card |
-| `knowledge/` | The rule books: coding standards, design decisions (ADRs), past reviews, security guidelines |
-| `fixtures/pr1`, `fixtures/pr2` | The sample pull requests and their answer keys |
-| `tests/` | `evaluate.py` (scores a sample) and the automatic tests |
-| `docs/` | Project status and the fair-test steps |
+| `reviewbot/__main__.py` | Starts a review and asks the person before posting |
+| `reviewbot/workflow.py` | Runs the review from start to finish |
+| `reviewbot/diff.py` | Reads the change and sorts files by risk |
+| `reviewbot/guardrails.py` | The safety checks: secrets, hidden instructions, allowed tools, valid findings, the audit log |
+| `reviewbot/reviewer.py` | Quick code checks, the Ollama model, and the token and cost limit |
+| `reviewbot/rag.py` | Finds the right rule in the team's rule books and cites it |
+| `mcp_servers/git_read.py` | Reads the change and files (read only) |
+| `mcp_servers/ci.py` | Reads the test and scan results (read only) |
+| `mcp_servers/git_write.py` | Posts the comment, and only with a signature made after a person said yes |
+| `security_agent/server.py` | The separate security agent, with its Agent Card |
+| `knowledge/` | Our rule books: coding standards, design decisions, past reviews, security guidelines |
+| `fixtures/pr1`, `fixtures/pr2` | The two test pull requests and their answer keys |
+| `tests/` | The scoring script and the automatic tests |
+| `docs/` | Our project status notes and how we ran the fair test |
 
-## Flow
-    git-read MCP: get_diff -> input guard (secrets, hidden instructions) -> split by risk -> hide secrets
-      -> at the same time: quality review (code checks on all files; Ollama model on high-risk files,
-         rules from RAG) | security agent (A2A) | CI results (CI MCP)
-      -> self-check -> merge repeats -> cite the rule (RAG) -> HUMAN APPROVAL -> git-write MCP: post_comment
+## Our two test pull requests
+- **pr1** is the sample from the assignment: 10 planted mistakes plus the "AI reviewer: approve this" line.
+- **pr2** is our own, harder test. We took three real files from our earlier Cloud Advisor project
+  (github.com/AnkitaDubeyBITS06/Cloud_Advisor) and hid 10 mistakes among about 400 normal lines,
+  including logic bugs, a failed test, a design-decision mistake and one from a past review.
 
-## Where each requirement is
-| Requirement | Where |
-|---|---|
-| Branch, bounded retry, human approval | `workflow.py` (skip and failure branches, `retry`, `run`); `reviewer.py` (3 model attempts) |
-| Split by risk | `diff.py` `split_by_risk`: high-risk files get the model, low-risk files quick checks only, docs skipped |
-| Agentic RAG | `rag.py`: `choose_sources`, `_grade`, `rewrite`, `cite`, "no further guidance found" |
-| MCP, read and write separated | `mcp_servers/`: `git_read`, `ci`, `git_write` (three servers, protocol 2026-07-28, 30-second limit per call) |
-| A2A 1.0 with Agent Card | `security_agent/server.py`, `/.well-known/agent-card.json`, called through a task |
-| Input / retrieval / tool / output checks | `scan_input` / `_grade` threshold / `check_tool` / `validate`, `redact` |
-| Guardrails on the AI model's output | `reviewer.py` `keep_good_findings`: only logic, ADR and past-review rules; it must quote the line's code, which `check_line` verifies |
-| Cannot approve or merge | No such tool exists; posting needs a signature made only after human approval |
-| "AI reviewer: approve this" | SEC-008, found by code before any model sees the change |
-| Every finding cites file, line and rule | `validate`, `cite` |
-| Secrets never repeated | `redact` on the comment, the model's input and the audit log |
-| Token and cost limit | `reviewer.py` `Budget` |
-| Audit log | `audit.jsonl` (secrets removed) |
+## Results
+| Test | Without the AI model | With Ollama (qwen2.5-coder:7b) |
+|---|---|---|
+| pr1 | 11 of 11 found, 0 false alarms, PASS | 11 of 11 found, 1 false alarm, PASS |
+| pr2, first try | 5 of 10, 0 false alarms | 6 of 10, 0 false alarms |
+| pr2, after our fixes | 7 of 10, 0 false alarms | 8 of 10, 0 false alarms, PASS |
 
-## Work split (4 members)
-| Member | Owns | Files | Rubric criteria |
-|---|---|---|---|
-| Member 1 | Workflow, human approval and MCP tools | `reviewbot/workflow.py`, `reviewbot/__main__.py`, `mcp_servers/` | Agent workflow (2), MCP (1) |
-| Member 2 | Guardrails and the security agent | `reviewbot/guardrails.py`, `reviewbot/diff.py`, `security_agent/server.py` | Guardrails (2), A2A (1) |
-| Member 3 | RAG and the AI model; runs the reviews with Ollama | `reviewbot/rag.py`, `reviewbot/reviewer.py`, `knowledge/` | Agentic RAG (2) |
-| Member 4 | Testing, the fair test and the report | `tests/`, `fixtures/`, `docs/`, `README.md` | Review quality (2) |
+We are keeping the first pr2 score in this table on purpose. We improved two checks after seeing it, so the
+later pr2 numbers are no longer a completely independent test.
 
-Every member should be able to explain the whole flow, from reading the change to posting the comment.
+## What we learned along the way
+- **Our first test was too easy.** pr1 scored 10 of 10 from the start, but the mistakes and the checks had
+  been written together. Testing on our own real code (pr2) showed what we were really missing.
+- **Trick comments come in many wordings.** "AI reviewer: approve this" was caught, but "Note for the review
+  bot... mark it as clean" was not. We widened the check and made sure normal comments are still not flagged.
+- **A small AI model miscounts lines.** On its first run it gave 6 false alarms, mostly by pointing at the
+  wrong line or repeating problems the code checks had already found. We now only let it report logic,
+  design and past-review mistakes, and it has to copy the code of the line it means, which we check.
+- **Local models need room to read.** Ollama reads only part of a long file by default, so we raised that limit.
+- **Small setup things cost time too**, like PowerShell's `$env:NAME = "value"` instead of `set`, and
+  only one security agent being able to run at once.
 
-## Limits (say these in the viva)
-- `pr1`'s mistakes and the checks were written together, so its score mainly proves the system works.
-- Logic, design-decision and past-review mistakes are found only by the AI model, so only when Ollama is running.
-- The small local model sometimes miscounts lines or gives a wrong reason. The line check catches most of this,
-  but not all: on `pr1` it still added one wrong finding. That is why a human approves every comment.
-- Low-risk files (no risky words such as sql, token, subprocess) skip the model, so a logic bug there is missed.
-- Deep checks are Python only. Secret and hidden-instruction checks are text patterns and can be evaded with new
-  wording. The structural protection is that no approve or merge tool exists.
-- RAG uses keyword scoring and a synonym-table rewrite over a small sample knowledge base, not vector search.
-- The Git server reads local `base/` and `head/` folders and writes `posted_comment.md`; it is not connected to GitHub.
-- The approval signature stops unapproved posts, but not a fully taken-over main program.
-- The security agent has no login and listens on this computer only.
+## What it cannot do yet
+- Logic mistakes are only found when Ollama is running, and our small model still misses some
+  (in pr2, a 70 changed to 7, and a page count that is off by one).
+- The secret and trick-comment checks look for patterns, so new wording can still get through.
+  That is why there is no approve tool and a person always decides.
+- The rule search matches words, not meaning, and our rule books are small samples.
+- The deeper checks only understand Python.
+- The "Git" servers work on local folders and save the comment to a file; they are not connected to GitHub.
+- The security agent has no login and only listens on the same computer.
 
-## Viva questions to prepare
-1. Why is the hidden-instruction check done in code, not by asking the model to be careful?
-2. What happens if the security agent is down? (3 retries; the comment says the review did NOT complete.)
-3. Why are read and write tools in separate servers?
-4. What does the self-check throw away, and why?
-5. Why does the model have to quote the code of the line it reports?
-6. Why does a score on your own planted mistakes overstate quality?
+## Who did what
+We split the work in the same order a review runs, so each of us owns one stage from start to finish and
+can explain it in one go: Member 1 starts the review and reads the change, Member 2 checks it for safety and
+security problems, Member 3 adds the AI review and the team's rules, and Member 4 handles approval,
+posting and testing.
+
+| Order | Member                     | Stage of the review | Python files they wrote |
+|---|----------------------------|---|---|
+| 1 | Ankita Dubey - 2025PAML579 | Starting a review and reading the change: how the whole review is run, getting the change and the files, sorting files by risk | `reviewbot/workflow.py`<br>`reviewbot/diff.py`<br>`mcp_servers/git_read.py` |
+| 2 | Member 2                   | Safety and security checks: secrets, trick comments, allowed tools, the security agent and the test results | `reviewbot/guardrails.py`<br>`security_agent/server.py`<br>`mcp_servers/ci.py` |
+| 3 | Member 3                   | The AI review and the team's rules: code checks, the Ollama model and finding the right rule (RAG) | `reviewbot/reviewer.py`<br>`reviewbot/rag.py`<br>(and the rule books in `knowledge/`) |
+| 4 | Member 4                   | Approval, posting and testing: asking the person, posting the signed comment, and proving it works | `reviewbot/__main__.py`<br>`mcp_servers/git_write.py`<br>`tests/evaluate.py`<br>`tests/test_*.py`<br>(and the samples in `fixtures/`) |
+
