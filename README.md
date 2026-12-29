@@ -116,7 +116,7 @@ posting and testing.
 | Order | Member                     | Stage of the review | Python files they wrote |
 |---|----------------------------|---|---|
 | 1 | Ankita Dubey - 2025PAML579 | Starting a review and reading the change: how the whole review is run, getting the change and the files, sorting files by risk | `reviewbot/workflow.py`<br>`reviewbot/diff.py`<br>`mcp_servers/git_read.py` |
-| 2 | Member 2                   | Safety and security checks: secrets, trick comments, allowed tools, the security agent and the test results | `reviewbot/guardrails.py`<br>`security_agent/server.py`<br>`mcp_servers/ci.py` |
+| 2 | Manasa Raajhesh-2025PAML601 | Safety and security checks: secrets, trick comments, allowed tools, the security agent and the test results | `reviewbot/guardrails.py`<br>`security_agent/server.py`<br>`mcp_servers/ci.py` |
 | 3 | Member 3                   | The AI review and the team's rules: code checks, the Ollama model and finding the right rule (RAG) | `reviewbot/reviewer.py`<br>`reviewbot/rag.py`<br>(and the rule books in `knowledge/`) |
 | 4 | Member 4                   | Approval, posting and testing: asking the person, posting the signed comment, and proving it works | `reviewbot/__main__.py`<br>`mcp_servers/git_write.py`<br>`tests/evaluate.py`<br>`tests/test_*.py`<br>(and the samples in `fixtures/`) |
 
